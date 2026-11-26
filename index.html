@@ -68,15 +68,6 @@ button{cursor:pointer}
 .h-view{font-family:var(--font-display);font-size:22px;margin:4px 0 0;font-weight:800}
 
 /* command bar */
-.cmd{display:flex;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px 6px 6px 14px;box-shadow:var(--shadow)}
-.cmd:focus-within{border-color:var(--accent)}
-.cmd input{flex:1;min-width:0;border:0;background:none;outline:none;font-size:15px;padding:8px 0}
-.cmd button{border:0;border-radius:10px;padding:9px 14px;font-weight:700;font-family:var(--font-display);font-size:14px;background:var(--accent);color:var(--accent-ink);white-space:nowrap}
-.cmd button.stop{background:var(--surface-2);color:var(--ink);border:1px solid var(--line)}
-.cmd-hint{font-size:12.5px;color:var(--muted);margin:6px 2px 0}
-.answer{background:var(--accent-soft);border-radius:12px;padding:12px 14px;font-size:14.5px;display:flex;gap:10px;align-items:flex-start}
-.answer p{margin:0;flex:1;white-space:pre-wrap}
-.answer .x{flex:none}
 
 /* net worth */
 .nw-amt{font-size:34px;font-weight:800;line-height:1.1;margin:4px 0 2px}
@@ -402,7 +393,7 @@ input[type="date"]::-webkit-date-and-time-value{text-align:left}
 /* No double-tap zoom; pinch zoom still works */
 *,*::before,*::after{touch-action:manipulation}
 /* iPhone zooms into any text box under 16px when you tap it */
-@media (hover:none) and (pointer:coarse){.field,.search,.cmd input,select,textarea{font-size:16px}}
+@media (hover:none) and (pointer:coarse){.field,.search,select,textarea{font-size:16px}}
 .err{color:var(--crit);font-size:13px;font-weight:600;min-height:18px;margin-top:10px}
 .sheet .actions{margin-top:12px}
 .sheet .btn{flex:1}
@@ -423,6 +414,10 @@ input[type="date"]::-webkit-date-and-time-value{text-align:left}
 
 .auth-card{max-width:420px;margin:8vh auto 0}
 body.signed-out main,body.signed-out .tabbar,body.signed-out .fab,body.signed-out #notice,body.signed-out .top{display:none!important}
+.demo-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--accent-soft);color:var(--ink);border-radius:12px;padding:9px 14px;font-size:13.5px;margin-bottom:14px}
+.demo-bar .link{font-size:13.5px;padding:0}
+.demo-cta{display:flex;align-items:center;gap:10px;color:var(--faint);font-size:12.5px;margin:16px 0 10px}
+.demo-cta::before,.demo-cta::after{content:"";flex:1;height:1px;background:var(--line)}
 .upd{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));z-index:70;border:0;border-radius:999px;padding:10px 18px;background:var(--accent);color:var(--accent-ink);font-weight:700;font-family:var(--font-display);box-shadow:var(--shadow)}
 </style>
 <script src="config.js"></script>
@@ -493,14 +488,13 @@ const KINDS={bank:"Bank account",savings:"Savings",cash:"Cash",wallet:"Digital w
 const CURS={INR:"₹",USD:"$"};
 const EXTRA_COLORS=["#24408E","#8DB42E","#8E2C48","#17A8D4","#8C5A3C","#E7B416"];
 const DENOMS={INR:{notes:[500,200,100,50,20,10],coins:[20,10,5,2,1]},USD:{notes:[100,50,20,10,5,2,1],coins:[0.25,0.1,0.05,0.01]}};
-const FX_TASK="trig_01CTZMcz8Vn4Tkmw1vphM8nG";
 const CHART=["#2F6FE4","#F08A24","#1FA37A","#D6457A","#8A5CF6","#E3B023"];
 const UNKNOWN={id:"_",name:"Uncategorised",color:"#8B8F99"};
 const TYPES={expense:"Expense",income:"Income",transfer:"Transfer"};
 
 const S={db:null,sample:null,txns:[],config:null,txSeen:false,txLive:false,locked:false,
-  view:"overview",goals:[],goalsSeen:false,ovPeriod:null,trend:"week",openAcct:new Set(),mcp:null,fxBusy:0,fxMsg:"",fxTimer:null,am:null,fType:"all",fAcct:"all",fCat:"all",q:"",
-  bDraft:null,bDirty:false,aDraft:null,aDirty:false,cmdBusy:false,cmdCtl:null,answer:null,cmdText:""};
+  view:"overview",goals:[],goalsSeen:false,ovPeriod:null,trend:"week",openAcct:new Set(),am:null,fType:"all",fAcct:"all",fCat:"all",q:"",
+  bDraft:null,bDirty:false,aDraft:null,aDirty:false};
 
 /* ---------- helpers ---------- */
 const $=s=>document.querySelector(s);
@@ -876,24 +870,6 @@ function render(){
 }
 function lockedCard(){return '<div class="card empty"><h3>Your budget is private</h3><p>Only the person who owns My Budget can see or change its entries.</p></div>'}
 
-function cmdBlock(){
-  let h='<div><form class="cmd" id="cmdForm" autocomplete="off"><input id="cmdIn" placeholder="Spent 450 on dinner from wallet…" value="'+esc(S.cmdText)+'" '+(S.cmdBusy?"disabled":"")+' aria-label="Describe a transaction or ask a question">';
-  h+=S.cmdBusy?'<button type="button" class="stop" id="cmdStop">Stop</button>':'<button type="submit" id="cmdGo">Add</button>';
-  h+='</form>';
-  if(S.cmdBusy)h+='<p class="cmd-hint">Reading that…</p>';
-  else if(!S.answer)h+='<p class="cmd-hint">Type it the way you\'d say it. You check every entry before it\'s saved. You can also ask, like "how much on food this month?"</p>';
-  h+='</div>';
-  if(S.answer)h+='<div class="answer" role="status"><p>'+esc(S.answer)+'</p><button class="x" id="ansX" aria-label="Dismiss">×</button></div>';
-  return h;
-}
-function wireCmd(el){
-  const f=el.querySelector("#cmdForm");if(!f)return;
-  f.addEventListener("submit",e=>{e.preventDefault();runCmd(el.querySelector("#cmdIn").value)});
-  const i=el.querySelector("#cmdIn");i.addEventListener("input",()=>{S.cmdText=i.value});
-  const s=el.querySelector("#cmdStop");if(s)s.addEventListener("click",()=>{if(S.cmdCtl)S.cmdCtl.abort()});
-  const x=el.querySelector("#ansX");if(x)x.addEventListener("click",()=>{S.answer=null;render()});
-}
-
 function renderOverview(){
   const el=$("#view-overview");
   if(S.locked){el.innerHTML=lockedCard();return}
@@ -909,7 +885,7 @@ function renderOverview(){
   const elapsed=per==="week"?(((t.getDay()+6)%7)+1)/7:dayN/dim;
   const left=per==="week"?6-((t.getDay()+6)%7):dim-dayN;
 
-  let h=S.sample?cmdBlock():'';
+  let h='';
 
   // net worth
   const bal=balances();const al=accts();
@@ -921,7 +897,7 @@ function renderOverview(){
     '<div class="acct-b num'+(b<0?' neg':'')+'">'+(loading?'—':esc(money(b,a.currency)))+(a.currency!=="INR"&&!loading?'<small>≈ '+esc(moneyR(b*fx(a.currency)))+'</small>':'')+'</div></button>'};
   h+='<div class="card"><div class="card-h" style="margin-bottom:0"><span class="eyebrow">Net worth</span><button class="link" data-go="accounts">Manage</button></div>';
   h+='<div class="nw-amt num'+(loading?' skeleton':'')+(nw<0?' neg':'')+'">'+(loading?'₹—':moneyR(nw))+'</div>';
-  if(al.some(a=>a.currency!=="INR"))h+='<div class="hero-sub">$1 = ₹'+esc(fx("USD").toFixed(2))+(fxLabel()?' · '+esc(fxLabel()):'')+(S.mcp?' · <button class="link fxgo" '+(S.fxBusy?"disabled":"")+'>'+(S.fxBusy?"Updating…":"Update")+'</button>':'')+'</div>'+(S.fxMsg?'<p class="hint">'+esc(S.fxMsg)+'</p>':'');
+  if(al.some(a=>a.currency!=="INR"))h+='<div class="hero-sub">$1 = ₹'+esc(fx("USD").toFixed(2))+(fxLabel()?' · '+esc(fxLabel()):'')+'</div>';
   h+='<div class="accts">'+incA.map(a=>acctRow(a,false)).join("");
   if(exA.length)h+='<div class="aside-h"><span>Set aside</span><span class="num">'+(loading?'—':esc(moneyR(aside)))+'</span></div>'+exA.map(a=>acctRow(a,true)).join("");
   h+='</div></div>';
@@ -991,13 +967,10 @@ function renderOverview(){
     h+=loading?'<p class="skeleton" style="margin:0">Loading your ledger…</p>':'<div class="tx-list">'+rec.map(x=>txRow(x,true)).join("")+'</div>';
     h+='</div>';
   }
-  h+='<div class="foot-link"><button class="link" id="coming">What\'s coming next</button></div>';
   el.innerHTML=h;
   el.querySelectorAll("[data-per]").forEach(b=>b.addEventListener("click",()=>{S.ovPeriod=b.dataset.per;render()}));
   el.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.go,true)));
   el.querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click",()=>openSheet(null)));
-  el.querySelector("#coming").addEventListener("click",openComing);
-  el.querySelectorAll(".fxgo").forEach(b=>b.addEventListener("click",updateRate));
   el.querySelectorAll("[data-acct]").forEach(b=>b.addEventListener("click",()=>{const a=accts().find(x=>x.id===b.dataset.acct);if(!a)return;
     if(a.kind==="cash")openCash(a.id);else{S.fAcct=a.id;S.fType="all";S.fCat="all";setView("activity",true)}}));
   el.querySelectorAll("[data-goal]").forEach(b=>b.addEventListener("click",()=>openGoal(b.dataset.goal)));
@@ -1006,7 +979,7 @@ function renderOverview(){
   const sg=el.querySelector("#sweepGo");if(sg)sg.addEventListener("click",async()=>{sg.disabled=true;const g=S.goals.find(x=>x.id===sg.dataset.g),a=Number(sg.dataset.a),wk=iso(weekStart(today()));
     try{await addToGoal(g,a,"Last week's leftover");await saveConfig({sweepIgnored:wk});S.config=Object.assign({},cfg(),{sweepIgnored:wk});render();toast("Added "+money(a)+" to "+g.name)}catch(e){sg.disabled=false;toast(errText(e))}});
   const cx=el.querySelector("#carryX");if(cx)cx.addEventListener("click",async()=>{cx.disabled=true;const wk=iso(weekStart(today()));try{await saveConfig({carryIgnored:wk});S.config=Object.assign({},cfg(),{carryIgnored:wk});render();toast("Hidden until next week")}catch(e){cx.disabled=false;toast(errText(e))}});
-  wireCmd(el);wireTx(el);
+  wireTx(el);
 }
 function donut(rows,tot){
   const r=52,C=2*Math.PI*r,gap=rows.length>1?2:0;let off=0,s='';
@@ -1169,7 +1142,6 @@ function renderAccounts(){
   const ft=$("#fxTog");if(ft)ft.addEventListener("click",()=>{S.fxTr.open=!S.fxTr.open;renderAccounts()});
   el.querySelectorAll("[data-fxr]").forEach(b=>b.addEventListener("click",()=>{S.fxTr.range=b.dataset.fxr;renderAccounts()}));
   if(S.fxTr&&S.fxTr.open){const box=$("#fxChart"),r=S.fxTr.range;fxTrend("USD",r).then(p=>{if(box.isConnected&&S.fxTr.range===r)box.innerHTML=fxChart(p,"USD")}).catch(()=>{if(box.isConnected)box.innerHTML='<p class="hint">Couldn\'t load the trend. Check your connection.</p>'})}
-  el.querySelectorAll(".fxgo").forEach(b=>b.addEventListener("click",updateRate));
   el.querySelectorAll("[data-tog]").forEach(b=>b.addEventListener("click",()=>{const id=b.dataset.tog;if(S.openAcct.has(id))S.openAcct.delete(id);else S.openAcct.add(id);renderAccounts()}));
   el.querySelectorAll("[data-count]").forEach(b=>b.addEventListener("click",()=>openCount(+b.dataset.count)));
   el.querySelectorAll("[data-excl]").forEach(b=>b.addEventListener("click",()=>{const a=D.accounts[+b.dataset.excl];a.excl=!a.excl;S.aDirty=true;renderAccounts()}));
@@ -1479,95 +1451,6 @@ function lastAcct(){try{return localStorage.getItem("pl.acct")}catch(e){return n
 function rememberAcct(a){try{localStorage.setItem("pl.acct",a)}catch(e){}}
 
 /* ---------- AI command ---------- */
-function buildPrompt(text){
-  const t=today();
-  const al=accts().map(a=>({id:a.id,name:a.name,type:KINDS[a.kind]||a.kind,currency:a.currency}));
-  const lines=sortTx(S.txns).slice(0,300).map(x=>[x.date,x.type,x.amt,curOf(x.acct),acct(x.acct).name+(x.toAcct?" -> "+acct(x.toAcct).name:""),x.type==="transfer"?"":catOf(x).name,x.note||""].join(" | "));
-  const bal=balances();
-  return [
-"You are the input parser inside a personal expense tracker. Read the person's message and either turn it into ledger entries or answer a question about their money.",
-"Today is "+DOW[t.getDay()]+" "+iso(t)+". The person lives in India; amounts are in rupees unless they say dollars or the account is in USD.",
-"",
-"Accounts: "+JSON.stringify(al),
-"Expense categories: "+JSON.stringify(cats().map(c=>({id:c.id,name:c.name}))),
-"Income categories: "+JSON.stringify(incCats().map(c=>({id:c.id,name:c.name}))),
-"",
-"Entry rules:",
-"- type is \"expense\", \"income\" or \"transfer\". Moving money between their own accounts (ATM withdrawal, saving to reserve, sending to the USD account) is a transfer, not an expense.",
-"- amount is a positive number in the source account's currency. \"50k\" = 50000, \"1.5L\" or \"1.5 lakh\" = 150000.",
-"- account is an account id. If not stated: cash payments use the cash account; UPI, GPay, PhonePe, card or online payments use \""+defaultAcct()+"\"; otherwise \""+defaultAcct()+"\". For transfers, account is where money left and to_account is where it arrived. ATM withdrawal = transfer from the bank account to the cash account.",
-"- amount_received: only for transfers between accounts of different currencies, the amount that arrived, if the message says it; otherwise null.",
-"- category is a category id from the matching list (expense or income); pick the closest fit; null for transfers.",
-"- date is YYYY-MM-DD. Resolve words like yesterday or last Friday from today's date. Default to today.",
-"- note is a short label a person would write, like \"Dinner at Saravana Bhavan\" or \"Uber to college\". Keep merchant or purpose; leave out the amount.",
-"- One message can hold several entries; return them all.",
-"",
-"If the message is a question about their spending, income or balances, answer it in 1 to 4 plain sentences using only the data below. Write rupees like ₹12,500 with Indian digit grouping. If the data can't answer it, say so briefly.",
-"If the message is neither, answer briefly with what you can do: log expenses, income and transfers, or answer questions about their money.",
-"",
-"Reply with JSON only, in exactly one of these shapes:",
-"{\"kind\":\"entries\",\"entries\":[{\"type\":\"expense\",\"amount\":450,\"account\":\"wallet\",\"to_account\":null,\"amount_received\":null,\"category\":\"food\",\"date\":\""+iso(t)+"\",\"note\":\"Dinner\"}]}",
-"{\"kind\":\"answer\",\"text\":\"...\"}",
-"",
-"Current balances: "+JSON.stringify(accts().map(a=>({account:a.name,currency:a.currency,balance:Math.round((bal[a.id]||0)*100)/100}))),
-"Monthly budget (INR): "+(limitTotal("month")||"none")+". Category monthly budgets: "+JSON.stringify(cats().filter(c=>Number(c.monthly)>0).map(c=>({category:c.name,monthly:c.monthly}))),
-"Transactions, newest first (date | type | amount | currency | account | category | note):",
-lines.length?lines.join("\n"):"(none yet)",
-"",
-"Message:",
-"\"\"\""+text+"\"\"\""
-  ].join("\n");
-}
-function cleanEntry(e){
-  if(!e||typeof e!=="object")return null;
-  const type=TYPES[e.type]?e.type:"expense";
-  const amt=Number(e.amount);if(!isFinite(amt)||amt<=0)return null;
-  const ids=accts().map(a=>a.id);
-  let a=ids.includes(e.account)?e.account:defaultAcct();
-  const out={type,amt:Math.round(amt*100)/100,acct:a,date:/^\d{4}-\d{2}-\d{2}$/.test(e.date||"")?e.date:iso(today()),note:typeof e.note==="string"?e.note.slice(0,120):""};
-  if(type==="transfer"){
-    out.toAcct=ids.includes(e.to_account)&&e.to_account!==a?e.to_account:"";
-    const r=Number(e.amount_received);if(isFinite(r)&&r>0)out.amtTo=Math.round(r*100)/100;
-  }else{
-    const list=type==="income"?incCats():cats();
-    out.cat=list.some(c=>c.id===e.category)?e.category:(type==="income"?"other_inc":"other");
-    if(!list.some(c=>c.id===out.cat))out.cat="";
-  }
-  return out;
-}
-async function runCmd(text){
-  text=(text||"").trim();if(!text||S.cmdBusy||!S.sample)return;
-  if(!S.db){toast("Your data isn't connected yet.");return}
-  S.cmdBusy=true;S.answer=null;S.cmdCtl=new AbortController();S.cmdText=text;render();
-  try{
-    const res=await S.sample.json(buildPrompt(text),{signal:S.cmdCtl.signal,cache:false});
-    if(res&&res.kind==="entries"&&Array.isArray(res.entries)){
-      const list=res.entries.map(cleanEntry).filter(Boolean);
-      if(!list.length){S.answer="I couldn't find an amount in that. Try something like \"Spent 300 on lunch from wallet\"."}
-      else{S.cmdText="";S.cmdBusy=false;render();reviewQueue(list);return}
-    }else if(res&&typeof res.text==="string")S.answer=res.text;
-    else S.answer="I couldn't read that. Try rephrasing it.";
-  }catch(e){
-    const c=e&&e.code;
-    if(c==="cancelled"){}
-    else if(c==="not_granted"||c==="sampling_disabled"||c==="capability_disabled"||c==="capability_removed"||c==="not_declared"){S.sample=null;toast("Typing entries is turned off for this page. Use the + button instead.")}
-    else if(c==="rate_limited")S.answer="You've hit the usage limit for now. Try again in a little while, or use the + button.";
-    else if(c==="session_expired")S.answer="Your sign-in expired. Reload the page and try again.";
-    else if(c==="invalid_json")S.answer="That didn't come back in a form I could use. Try once more with a simpler sentence.";
-    else S.answer="Couldn't reach the assistant just now. Try again, or use the + button.";
-  }
-  S.cmdBusy=false;S.cmdCtl=null;render();
-}
-function reviewQueue(list){
-  const total=list.length;let i=0;
-  const next=()=>{
-    if(i>=list.length)return;
-    const e=list[i];i++;
-    openSheet(e,{title:total>1?"Check entry "+i+" of "+total:"Check and save",note:"Filled in from what you typed. Change anything that's off, then save.",src:"assistant",skip:total>1,onClose:()=>setTimeout(next,120)});
-  };
-  next();
-}
-
 const EMOJIS=["🍔","🍕","☕","🍜","🍺","🛒","🥦","🍎","🚕","🚌","🚇","⛽","🚗","🏍️","✈️","🏖️","🛍️","👕","👟","💄","💡","📱","🌐","🏠","🧾","💳","🎬","🎮","🎵","🍿","🎉","🎁","💊","🏥","🏋️","💇","📚","🎓","✏️","💻","🐶","👶","❤️","🔧","📦","💸","🏦","⭐"];
 function firstGrapheme(v){v=String(v||"").trim();if(!v)return"";try{if(window.Intl&&Intl.Segmenter){const it=new Intl.Segmenter(undefined,{granularity:"grapheme"}).segment(v)[Symbol.iterator]().next();return it.value?it.value.segment:""}}catch(e){}return Array.from(v)[0]||""}
 function openEmoji(cat,done,rootEl){
@@ -2067,42 +1950,8 @@ function fxChart(pts,cur){
     '<div class="fx-stats"><span>Low <b class="num">₹'+lo2.toFixed(2)+'</b></span><span>High <b class="num">₹'+hi2.toFixed(2)+'</b></span><span class="'+(up?"up":"down")+'">'+(up?"▲":"▼")+' <b class="num">'+Math.abs(ch).toFixed(1)+'%</b></span></div>';
 }
 function fxWhen(){const a=cfg().fxAt;if(!a)return"";const d=new Date(a);const t=d.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"});return shortDay(iso(d))+" "+t}
-async function updateRate(){
-  if(!S.mcp){toast("Rate updates aren't available in this view.");return}
-  if(S.fxBusy)return;
-  S.fxBusy=Date.now();S.fxMsg="Fetching the current market rate. This usually takes about a minute.";render();
-  try{await S.mcp.callTool("Claude Code Remote","fire_trigger",{trigger_id:FX_TASK},{cache:false})}
-  catch(e){
-    const c=e&&e.code;
-    if(c==="server_unavailable"||c==="upstream_error"){S.fxMsg="Not sure the update started. If the rate hasn't changed in a couple of minutes, tap Update again."}
-    else{
-      S.fxBusy=0;
-      S.fxMsg=c==="not_in_manifest"||c==="approval_required"?"Updating needs your OK. Tap Update again and choose Allow.":
-        c==="server_not_connected"||c==="needs_reauth"||c==="selection_required"?"Couldn't reach your Claude account to run the update. Reload the page and try again.":
-        c==="blocked_by_policy"?"Your account doesn't allow this. Type the rate in on the Accounts tab instead.":
-        c==="tool_error"?"The update couldn't start ("+String((e&&e.message)||"unknown reason").slice(0,140)+"). Type the rate in for now and let Claude know.":
-        "Couldn't start the update. Try again in a moment.";
-      render();return;
-    }
-  }
-  clearTimeout(S.fxTimer);
-  S.fxTimer=setTimeout(()=>{if(S.fxBusy){S.fxBusy=0;S.fxMsg="Still working on it. The new rate will appear here by itself when it's ready.";render()}},180000);
-  render();
-}
-function openComing(){
-  const root=$("#sheetRoot");
-  root.innerHTML='<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cT"><div class="grab"></div>'+
-  '<div class="sheet-h"><h2 id="cT">Coming next</h2><button class="iconbtn" id="shX" aria-label="Close">×</button></div>'+
-  '<p class="muted" style="margin:0 0 12px">Planned for upcoming versions:</p><div class="brows" style="gap:12px">'+
-  [["Google Pay inbox","UPI payments arrive from your bank SMS, ready to confirm with one tap."],["More charts","Spending trend over months, and net worth over time."]]
-   .map(([a,b])=>'<div><div style="font-weight:700">'+a+'</div><div class="muted" style="font-size:13.5px">'+b+'</div></div>').join("")+
-  '</div><p class="hint" style="margin-top:16px">Want something changed? Tell Claude "update My Budget" and describe it.</p></div></div>';
-  $("#scrim").addEventListener("click",e=>{if(e.target.id==="scrim")root.innerHTML=""});
-  $("#shX").addEventListener("click",()=>{root.innerHTML=""});
-}
-
 /* ---------- sync: your own Supabase database ---------- */
-const APP_VERSION="1.0.12";
+const APP_VERSION="1.0.13";
 const SB_CFG=window.MB_CONFIG||{};
 const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 function rid(){const a="abcdefghijklmnopqrstuvwxyz0123456789",r=crypto.getRandomValues(new Uint8Array(20));let s="";for(const x of r)s+=a[x%36];return s}
@@ -2181,6 +2030,96 @@ function syncNote(){
   else if(!n&&S.db.isLive())notice("");
 }
 
+/* ---------- demo ---------- */
+// "Try the demo": the whole app on sample data that lives only in this browser.
+// It uses its own local store and never talks to the database.
+const DEMO_KEY="mb.demo.data",DEMO_ON="mb.demo.on";
+const isDemo=()=>{try{return localStorage.getItem(DEMO_ON)==="1"}catch(e){return false}};
+function makeLocalStore(key,seed){
+  let data=LS.get(key);if(!data){data={};seed().forEach(d=>{(data[d.coll]=data[d.coll]||{})[d.id]=d.data});LS.set(key,data)}
+  const subs=new Set(),emit=()=>subs.forEach(f=>{try{f()}catch(e){console.error(e)}});
+  const put=(c,id,d)=>{data[c]=data[c]||{};if(d===null)delete data[c][id];else data[c][id]=d;LS.set(key,data);emit()};
+  const snapDoc=(id,d)=>({id,exists:d!==undefined,data:()=>d,metadata:{fromCache:false,hasPendingWrites:false}});
+  function docRef(c,id){return{id,path:c+"/"+id,
+    set:async d=>put(c,id,JSON.parse(JSON.stringify(d))),
+    update:async d=>{const cur=(data[c]||{})[id];if(!cur)throw{code:"invalid_argument",message:"Document not found"};put(c,id,deepMerge(cur,JSON.parse(JSON.stringify(d))))},
+    delete:async()=>put(c,id,null),
+    onSnapshot(n){const f=()=>n(snapDoc(id,(data[c]||{})[id]));subs.add(f);setTimeout(f,0);return()=>subs.delete(f)}}}
+  function col(c){const q={orderBy:()=>q,limit:()=>q,where:()=>q,
+    onSnapshot(n){const f=()=>n({docs:Object.entries(data[c]||{}).map(([id,d])=>snapDoc(id,d)),metadata:{fromCache:false}});subs.add(f);setTimeout(f,0);return()=>subs.delete(f)},
+    doc:id=>docRef(c,id||rid()),
+    async add(d){const r=docRef(c,rid());await r.set(d);return r}};return q}
+  return{collection:col,doc:p=>{const[c,id]=p.split("/");return docRef(c,id)},
+    pull:()=>new Promise(r=>setTimeout(r,60)),flush:async()=>{},
+    async importDocs(list){list.forEach(d=>{(data[d.coll]=data[d.coll]||{})[d.id]=d.data});LS.set(key,data);emit()},
+    exportDocs(){const out=[];COLLS.forEach(c=>Object.entries(data[c]||{}).forEach(([id,d])=>out.push({coll:c,id,data:d})));return out},
+    isLive:()=>true,hasCache:()=>true,pendingCount:()=>0,clear(){LS.del(key)}};
+}
+// Sample data around today's date: a student's month in India, with a small US account.
+function demoSeed(){
+  let s=20261126;const rnd=()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648};
+  const pick=a=>a[Math.floor(rnd()*a.length)],amt=(lo,hi,step)=>Math.round((lo+rnd()*(hi-lo))/(step||10))*(step||10);
+  const day=n=>{const d=today();d.setDate(d.getDate()-n);return iso(d)};
+  const out=[];let k=0;const tx=(t)=>out.push({coll:"txns",id:"demo"+String(++k).padStart(4,"0"),data:Object.assign({note:"",src:"manual",ts:Date.now()-k*1000},t)});
+  const cats=[
+    {id:"food",name:"Food & dining",color:"#E0773A",emoji:"🍔",weekly:1500,monthly:6500,auto:"m"},
+    {id:"groceries",name:"Groceries",color:"#3E9C6B",emoji:"🛒",weekly:700,monthly:3000,auto:"w"},
+    {id:"transport",name:"Transport",color:"#3A7BD5",emoji:"🚌",weekly:500,monthly:2150,auto:"m"},
+    {id:"shopping",name:"Shopping",color:"#C2549A",emoji:"🛍️",weekly:700,monthly:3000,auto:"w"},
+    {id:"bills",name:"Bills & recharge",color:"#8A6CD3",emoji:"📱",weekly:0,monthly:0},
+    {id:"fun",name:"Entertainment",color:"#C99A1E",emoji:"🎬",weekly:350,monthly:1500,auto:"w"},
+    {id:"health",name:"Health",color:"#2A9F9F",emoji:"💊",weekly:0,monthly:0},
+    {id:"education",name:"Education",color:"#5C7DA6",emoji:"📚",weekly:0,monthly:0},
+    {id:"travel",name:"Travel",color:"#D6524A",emoji:"✈️",weekly:0,monthly:0},
+    {id:"other",name:"Other",color:"#8B8F99",emoji:"📦",weekly:0,monthly:0}];
+  out.push({coll:"config",id:"main",data:{v:2,cats,incCats:DEFAULT_INC,
+    accounts:[
+      {id:"wallet",name:"Wallet",kind:"cash",currency:"INR",opening:2400},
+      {id:"hdfc",name:"HDFC Bank",kind:"bank",currency:"INR",opening:41250},
+      {id:"savings",name:"Savings",kind:"savings",currency:"INR",opening:60000,excl:true},
+      {id:"us",name:"US account",kind:"bank",currency:"USD",opening:820,excl:true}],
+    fx:{USD:88.5},weeklyTotal:0,monthlyTotal:0,fxAt:null,fxSrc:null,updated:Date.now()}});
+  const food=["Chai and samosa","Canteen lunch","Swiggy dinner","Coffee","Breakfast","Zomato biryani","Juice","Dinner out"];
+  for(let n=69;n>=0;n--){
+    const dow=new Date(day(n)).getDay();
+    if(rnd()<0.85)tx({type:"expense",amt:amt(60,420),acct:rnd()<0.6?"wallet":"hdfc",cat:"food",date:day(n),note:pick(food)});
+    if(rnd()<0.35)tx({type:"expense",amt:amt(40,260),acct:"hdfc",cat:"transport",date:day(n),note:pick(["Metro","Uber","Auto","Rapido"])});
+    if(dow===6)tx({type:"expense",amt:amt(450,1100),acct:"hdfc",cat:"groceries",date:day(n),note:pick(["BigBasket","Zepto","Weekly groceries"])});
+    if(rnd()<0.07)tx({type:"expense",amt:amt(400,2200,50),acct:"hdfc",cat:"shopping",date:day(n),note:pick(["T-shirt","Earphones","Amazon order","Shoes"])});
+    if(rnd()<0.06)tx({type:"expense",amt:amt(180,600),acct:"hdfc",cat:"fun",date:day(n),note:pick(["Movie","Bowling","Concert ticket"])});
+    if(n%14===3)tx({type:"transfer",amt:2000,acct:"hdfc",toAcct:"wallet",date:day(n),note:"ATM withdrawal"});
+  }
+  const d0=today();
+  for(let m=2;m>=0;m--){const d=new Date(d0.getFullYear(),d0.getMonth()-m,1);if(d>d0)continue;
+    tx({type:"income",amt:35000,acct:"hdfc",cat:"stipend",date:iso(d),note:"Monthly stipend"});
+    const r=new Date(d);r.setDate(5);if(r<=d0)tx({type:"expense",amt:299,acct:"hdfc",cat:"bills",date:iso(r),note:"Jio recharge"});
+    const e=new Date(d);e.setDate(9);if(e<=d0)tx({type:"expense",amt:amt(900,1500),acct:"hdfc",cat:"bills",date:iso(e),note:"Electricity bill"});
+    const sp=new Date(d);sp.setDate(12);if(sp<=d0)tx({type:"expense",amt:11.99,acct:"us",cat:"fun",date:iso(sp),note:"Spotify"});
+    const sv=new Date(d);sv.setDate(2);if(sv<=d0)tx({type:"transfer",amt:5000,acct:"hdfc",toAcct:"savings",date:iso(sv),note:"Saving for the month"});
+  }
+  tx({type:"expense",amt:1800,acct:"hdfc",cat:"food",date:day(4),note:"Team dinner",split:[{p:"Rahul",a:600,paid:{d:day(2),acct:"hdfc"}},{p:"Priya",a:600}]});
+  tx({type:"expense",amt:450,acct:"hdfc",cat:"fun",date:day(9),note:"Cricket match tickets",owe:{who:"Arjun",paid:null}});
+  tx({type:"expense",amt:1250,acct:"hdfc",cat:"health",date:day(17),note:"Pharmacy"});
+  tx({type:"expense",amt:2499,acct:"hdfc",cat:"education",date:day(26),note:"Online course"});
+  const due=(n)=>{const d=today();d.setDate(d.getDate()+n);return iso(d)};
+  out.push({coll:"goals",id:"demo-goa",data:{name:"Goa trip with friends",emoji:"🏖️",items:[
+    {n:"Flights",a:9000,t:0,l:"",paid:null,used:0},{n:"Stay (3 nights)",a:7500,t:0,l:"",paid:null,used:0},{n:"Food and activities",a:5000,t:0,l:"",paid:null,used:0}],
+    buffer:2150,target:23650,due:due(52),created:Date.now()-30*864e5,saved:[{d:day(28),a:4000,n:"Already saved"},{d:day(14),a:3000,n:""},{d:day(3),a:2500,n:""}],done:false}});
+  out.push({coll:"goals",id:"demo-laptop",data:{name:"New laptop",emoji:"💻",items:[{n:"Laptop",a:72000,t:0,l:"",paid:null,used:0}],
+    buffer:0,target:72000,due:due(160),created:Date.now()-50*864e5,saved:[{d:day(45),a:15000,n:"Already saved"},{d:day(15),a:6000,n:""}],done:false}});
+  return out;
+}
+function startDemo(){
+  try{localStorage.setItem(DEMO_ON,"1")}catch(e){}
+  document.body.classList.add("demo");
+  const bar=document.createElement("div");bar.className="demo-bar";bar.setAttribute("role","status");
+  bar.innerHTML='<span><b>Demo</b> · sample data in this browser</span><button type="button" class="link" id="demoExit">Exit demo</button>';
+  const n=$("#notice");n.parentNode.insertBefore(bar,n);
+  $("#demoExit").addEventListener("click",exitDemo);
+  startWith(makeLocalStore(DEMO_KEY,demoSeed),{email:"",demo:true});
+}
+function exitDemo(){try{localStorage.removeItem(DEMO_KEY);localStorage.removeItem(DEMO_ON)}catch(e){}location.reload()}
+
 /* ---------- sign in ---------- */
 function authShell(inner){
   document.body.classList.add("signed-out");
@@ -2203,13 +2142,14 @@ function showSetup(){
 function showLogin(msg){
   let mode="in";
   function paint(){
-    const el=authShell('<h2 class="h-view" style="font-size:19px">'+(mode==="in"?"Sign in":"Create your account")+'</h2>'+
-      '<p class="muted" style="margin:4px 0 14px">'+(mode==="in"?"Your data syncs between your iPhone and Mac.":"Use an email and password only you know. This account holds your money data.")+'</p>'+
+    const el=authShell('<h2 class="h-view" style="font-size:19px">Sign in</h2>'+
+      '<p class="muted" style="margin:4px 0 14px">A private budget app. Your data syncs between your iPhone and Mac.</p>'+
       '<form id="authForm" autocomplete="on"><label class="f-label" for="auE">Email</label><input class="field" id="auE" type="email" autocomplete="email" inputmode="email" required>'+
       '<label class="f-label" for="auP">Password</label><input class="field" id="auP" type="password" autocomplete="'+(mode==="in"?"current-password":"new-password")+'" minlength="8" required>'+
       '<div class="err" id="auErr" role="alert">'+esc(msg||"")+'</div><div class="actions"><button class="btn" id="auGo" type="submit" style="flex:1">'+(mode==="in"?"Sign in":"Create account")+'</button></div></form>'+
-      '<p class="hint" style="text-align:center;margin-top:14px"><button class="link" id="auMode" type="button">'+(mode==="in"?"First time? Create your account":"Already have an account? Sign in")+'</button></p>');
-    $("#auMode").addEventListener("click",()=>{mode=mode==="in"?"up":"in";msg="";paint()});
+      '<div class="demo-cta"><span>or</span></div><button class="btn ghost" id="auDemo" type="button" style="width:100%">Try the demo</button>'+
+      '<p class="hint" style="text-align:center;margin-top:8px">See the full app with sample data. No account needed, and nothing leaves your browser.</p>');
+    $("#auDemo").addEventListener("click",()=>{hideAuth();startDemo()});
     $("#authForm").addEventListener("submit",async e=>{
       e.preventDefault();const em=$("#auE").value.trim(),pw=$("#auP").value,err=$("#auErr"),b=$("#auGo");
       if(pw.length<8){err.textContent="Use at least 8 characters for the password.";return}
@@ -2227,6 +2167,10 @@ function hideAuth(){document.body.classList.remove("signed-out");const el=$("#au
 
 /* ---------- backup ---------- */
 function dataCard(){
+  if(S.user&&S.user.demo)return '<div class="card"><div class="card-h"><h3 class="card-t">Demo</h3></div>'+
+    '<p class="hint" style="margin-top:0">You\'re looking at sample data. Changes stay in this browser and aren\'t sent anywhere.</p>'+
+    '<div class="actions" style="margin-top:12px"><button class="btn ghost sm" id="demoReset">Reset sample data</button><button class="btn ghost sm" id="demoExit2">Exit demo</button></div>'+
+    '<p class="hint" style="margin-top:14px"><span class="muted">Version '+esc(APP_VERSION)+'</span></p></div>';
   const em=S.user&&S.user.email||"";
   return '<div class="card"><div class="card-h"><h3 class="card-t">Sync &amp; backup</h3></div>'+
     '<p class="hint" style="margin-top:0">Signed in as <b>'+esc(em)+'</b>. Changes sync to your other devices automatically.</p>'+
@@ -2234,6 +2178,8 @@ function dataCard(){
     '<div id="bkBox"></div><p class="hint" style="margin-top:14px"><button class="link" id="signOut">Sign out</button> <span class="muted">· version '+esc(APP_VERSION)+'</span></p></div>';
 }
 function wireDataCard(el){
+  const dr=el.querySelector("#demoReset");if(dr)dr.addEventListener("click",()=>{try{localStorage.removeItem(DEMO_KEY)}catch(e){}location.reload()});
+  const de=el.querySelector("#demoExit2");if(de)de.addEventListener("click",exitDemo);
   const ex=el.querySelector("#bkExp");if(!ex)return;
   ex.addEventListener("click",async()=>{
     const json=JSON.stringify({app:"my-budget",exported:iso(today()),docs:S.db.exportDocs()},null,1);
@@ -2293,14 +2239,18 @@ async function boot(){
   if(!SB_CFG.url||!SB_CFG.key||/YOUR_/.test(SB_CFG.url+SB_CFG.key)){showSetup();return}
   S.sb=window.supabase.createClient(SB_CFG.url,SB_CFG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   let session=null;try{session=(await S.sb.auth.getSession()).data.session}catch(e){}
-  if(session)start(session);else showLogin();
-  S.sb.auth.onAuthStateChange((ev,sess)=>{if(sess&&!S.db&&(ev==="SIGNED_IN"||ev==="INITIAL_SESSION"))start(sess);if(ev==="SIGNED_OUT"&&S.db)location.reload()});
+  if(session)start(session);else if(isDemo())startDemo();else showLogin();
+  S.sb.auth.onAuthStateChange((ev,sess)=>{if(sess&&!S.db&&(ev==="SIGNED_IN"||ev==="INITIAL_SESSION"))start(sess);if(ev==="SIGNED_OUT"&&S.db&&!S.user.demo)location.reload()});
   checkUpdate();
 }
 function start(session){
   if(S.db)return;
-  hideAuth();S.user=session.user;
-  const db=makeStore(S.sb,session.user.id);S.db=db;S.sample=null;S.mcp=null;
+  try{localStorage.removeItem(DEMO_ON)}catch(e){}
+  startWith(makeStore(S.sb,session.user.id),session.user);
+}
+function startWith(db,user){
+  if(S.db)return;
+  hideAuth();S.user=user;S.db=db;
   const editing=()=>!!document.querySelector("#view-budgets:not([hidden]) input:focus, #view-accounts:not([hidden]) input:focus");
   db.collection("txns").onSnapshot(snap=>{
     S.txns=snap.docs.map(d=>norm(Object.assign({id:d.id},d.data())));
