@@ -100,3 +100,7 @@ To release a change, bump the version in `version.json`, `APP_VERSION` in `index
 </p>
 
 All screenshots use the demo's generated sample data.
+
+## Author
+
+Built by [@hamza-1224](https://github.com/hamza-1224).
